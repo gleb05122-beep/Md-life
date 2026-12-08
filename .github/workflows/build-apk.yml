@@ -1,0 +1,51 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Распаковать игру
+        run: unzip -q mdlife.zip
+
+      - name: Установить зависимости и собрать web-часть
+        working-directory: roofer-life/capacitor
+        run: |
+          npm install
+          npm run prepare:web
+
+      - name: Добавить Android-проект
+        working-directory: roofer-life/capacitor
+        run: npx cap add android
+
+      - name: Альбомная ориентация
+        working-directory: roofer-life/capacitor
+        run: sed -i 's|<activity|<activity android:screenOrientation="sensorLandscape"|' android/app/src/main/AndroidManifest.xml
+
+      - name: Синхронизация
+        working-directory: roofer-life/capacitor
+        run: npx cap sync android
+
+      - name: Сборка APK
+        working-directory: roofer-life/capacitor/android
+        run: ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roofer-life-apk
+          path: roofer-life/capacitor/android/app/build/outputs/apk/debug/app-debug.apk
